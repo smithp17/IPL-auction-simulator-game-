@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model GameSession {
+  id                  String              @id @default(cuid())
+  status              SessionStatus       @default(SETUP)
+  isPaused            Boolean             @default(false)
+  pausedRemainingMs   Int?
+  currentPlayerIdx    Int                 @default(0)
+  currentBid          Float               @default(0)
+  currentBidderTeamId String?
+  bidEndsAt           DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  teams               GameTeam[]
+  sessionPlayers      SessionPlayer[]
+  bidHistory          BidHistory[]
+
+  @@map("game_sessions")
+}
+
+model GameTeam {
+  id          String          @id @default(cuid())
+  sessionId   String
+  name        String
+  shortName   String
+  color       String
+  isUserTeam  Boolean         @default(false)
+  personality String?
+  squadPlan   Json?
+  budget      Float           @default(100)
+  spent       Float           @default(0)
+  createdAt   DateTime        @default(now())
+  session     GameSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  players     SessionPlayer[]
+  bids        BidHistory[]
+
+  @@map("game_teams")
+}
+
+model IPLPlayer {
+  id           String          @id @default(cuid())
+  name         String
+  slug         String          @unique
+  age          Int
+  country      String
+  role         PlayerRole
+  battingStyle String?
+  bowlingStyle String?
+  batMatches   Int             @default(0)
+  batRuns      Int             @default(0)
+  batAvg       Float           @default(0)
+  batSR        Float           @default(0)
+  bat50s       Int             @default(0)
+  bat100s      Int             @default(0)
+  batHS        Int             @default(0)
+  bowlWickets  Int             @default(0)
+  bowlAvg      Float           @default(0)
+  bowlEcon     Float           @default(0)
+  bowlSR       Float           @default(0)
+  bowlBBI      String?
+  basePrice    Float
+  tier         Int             @default(3)
+  recentForm   Float           @default(6.0)
+  isOverseas   Boolean         @default(false)
+  isCapped     Boolean         @default(true)
+  prevTeam     String?
+  sessionPlayers SessionPlayer[]
+
+  @@map("ipl_players")
+}
+
+model SessionPlayer {
+  id           String              @id @default(cuid())
+  sessionId    String
+  playerId     String
+  teamId       String?
+  status       PlayerAuctionStatus @default(PENDING)
+  soldPrice    Float?
+  orderIndex   Int
+  session      GameSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  player       IPLPlayer           @relation(fields: [playerId], references: [id])
+  team         GameTeam?           @relation(fields: [teamId], references: [id])
+  bids         BidHistory[]
+
+  @@map("session_players")
+}
+
+model BidHistory {
+  id              String        @id @default(cuid())
+  sessionId       String
+  sessionPlayerId String
+  teamId          String
+  amount          Float
+  isAI            Boolean       @default(false)
+  aiReasoning     String?
+  createdAt       DateTime      @default(now())
+  session         GameSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionPlayer   SessionPlayer @relation(fields: [sessionPlayerId], references: [id], onDelete: Cascade)
+  team            GameTeam      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("bid_history")
+}
+
+enum SessionStatus {
+  SETUP
+  AUCTION
+  ENDED
+}
+
+enum PlayerRole {
+  BATSMAN
+  BOWLER
+  ALL_ROUNDER
+  WICKET_KEEPER
+}
+
+enum PlayerAuctionStatus {
+  PENDING
+  ACTIVE
+  SOLD
+  UNSOLD
+}
